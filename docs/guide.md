@@ -60,9 +60,9 @@ good template (e.g. a synthetic spectrum of the right Teff, log g and vsini) exi
   have known systematic trends with magnitude, which must be calibrated against reference velocities for your sample
   before combining with other instruments; the `RadialVelocity` instrument name (combofit) lets the fit absorb an offset.
 * **Interstellar band.** ±4 Å around 862 nm is masked (`mask_dib=False` to keep it).
-* **Flags.** `weak`: the lines are detected below 5σ; `ambiguous`: another velocity more than 100 km/s away has
+* **Flags.** `weak`: the lines are detected below 5σ; `flat`: the velocity profile varies by less than Δχ² = 25 over the search range; `ambiguous`: another velocity more than 100 km/s away has
   Δχ² < 9 (re-measure with a narrower `vrange`); `edge`: the solution is at the limit of `vrange`; `clipped`:
-  outlying pixels were rejected. `to_radial_velocity` leaves out the first three by default.
+  outlying pixels were rejected. `to_radial_velocity` leaves out `weak`, `flat`, `ambiguous`, `edge` and `noisy` by default.
 * **Low signal-to-noise ratio** (below ≈ 10 per pixel): fix the widths (`fix_widths=(sigma, gamma)`, from a brighter epoch
   of the same star, since rotation does not change) and keep `tie_groups=True`.
 * **A template.** `measure_rv(spec, template=(wave, flux))` replaces the line model by a rest-frame template (maximum-likelihood
@@ -144,7 +144,7 @@ absorbs the extra scatter of the epochs. From Python: `combofit.config.dataset_f
 ## Output of the batch
 
 `rvs_epochs.csv`, one row per epoch: `name` (source_transit), `time` (BJD TDB), `rv` (km/s, frame of the grid plus `rv_applied`), `rv_err`,
-`chi2red`, `significance` (σ of the lines against a flat continuum), `flags` (`weak`, `ambiguous`, `edge`, `clipped`, `noisy`), the fitted
+`chi2red`, `significance` (σ of the lines against a flat continuum), `flags` (`weak`, `flat`, `ambiguous`, `edge`, `clipped`, `noisy`), the fitted
 `sigma`/`gamma` widths (km/s) and `widths_fixed`, and `source_id`.
 
 `rvs_summary.csv`, one row per star: `n_epochs`, `n_used` (epochs without a bad flag), `rv_mean` and `rv_mean_err` (weighted), `rv_std`, `rv_ptp`,

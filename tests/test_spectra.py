@@ -119,3 +119,19 @@ def test_ccf_flags_a_too_narrow_template_and_custom_template():
     assert abs(measure_rv(shifted, method="ccf").rv_total - 10.0) < 15
     with pytest.raises(ValueError):
         measure_rv(s, method="nope")
+
+
+def test_flat_velocity_profile_is_flagged_and_profile_is_calibrated():
+    w = np.arange(8450, 8720, 0.245)
+    rng = np.random.default_rng(2)
+    noise = Spectrum(w, 1 + rng.normal(0, 0.1, w.size))       # no errors given: only the residual scale is known
+    r = measure_rv(noise)
+    assert "flat" in r.flags
+    good = measure_rv(simulate_spectrum(75.0, snr=60, seed=3))
+    assert "flat" not in good.flags
+    # the profile is a delta chi2 in calibrated units, whatever the scale of the data (here: no errors given)
+    s = simulate_spectrum(75.0, snr=60, seed=3)
+    g1 = measure_rv(s).grid_chi2
+    g2 = measure_rv(Spectrum(s.wave, s.flux)).grid_chi2
+    assert np.ptp(g1) > 25 and np.ptp(g2) > 25
+    assert 0.2 < np.ptp(g2) / np.ptp(g1) < 5

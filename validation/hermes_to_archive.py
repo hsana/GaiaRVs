@@ -3,8 +3,8 @@
 Usage: python hermes_to_archive.py hermes_all.csv ARCHIVE_DIR   (writes ARCHIVE_DIR/hermes/rv_epochs.csv and rv_summary.csv)
 
 Columns follow the ESO tables (star, file, instrument, mjd, ..., rv, rv_err, ..., source_id); source_id is the Gaia DR3 id when the
-folder is named Gaia_DR3_<id>, blank otherwise. Flag "uncertain": the velocity profile has little contrast (chi2_range < 2.5) or
-the line width hit its upper bound, so the velocity may be spurious (e.g. emission-line or featureless spectra).
+folder is named Gaia_DR3_<id>, blank otherwise. Flag "uncertain": the line width hit its upper bound (800 km/s), so the velocity is not
+meaningful. The fit flags (flat, weak, ambiguous, edge, clipped) come from the GaiaRVs tool.
 """
 import re
 import sys
@@ -24,7 +24,7 @@ def main(src, archive):
         return int(m.group(1)) if m else pd.NA
 
     d["source_id"] = pd.array([sid(s) for s in d.star], dtype="Int64")
-    bad = (d.chi2_range < 2.5) | (d.sigma >= 700)
+    bad = d.sigma >= 700   # line width at its upper bound
     d["flags"] = [(f + ",uncertain") if b else f for f, b in zip(d["flags"].fillna(""), bad)]
     d["mjd"] = d.bjd - 2400000.5
     d["instrument"], d["R"], d["frame"], d["bary_added"] = "HERMES", 85000, "BARYCENT", 0.0

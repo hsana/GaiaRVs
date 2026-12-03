@@ -20,7 +20,8 @@ cross-correlation, with an optional extra Gaussian broadening.
 The uncertainty is the least-squares one, scaled by the reduced chi-squared
 when this exceeds 1 (or always, if the spectrum has no errors); ``n_boot``
 adds a residual bootstrap. The result carries quality flags (``weak``: lines
-hardly detected; ``ambiguous``: a second velocity within Δχ² < 9;
+hardly detected; ``flat``: the velocity profile varies by less than Δχ² = 25;
+``ambiguous``: a second velocity within Δχ² < 9;
 ``edge``: at the limit of the search range; ``clipped``: pixels rejected).
 """
 
@@ -358,6 +359,8 @@ def measure_rv(spec, lines=None, template=None, vrange=(-500.0, 500.0), vstep=10
     loc = [i for i in range(1, g.size - 1) if g[i] <= g[i - 1] and g[i] <= g[i + 1]]
     if any(abs(grid_v[i] - th[0]) > 100 and g[i] - chi2 / scale ** 2 < 9 for i in loc):
         flags.append("ambiguous")
+    if np.ptp(g) < 25.0:
+        flags.append("flat")  # no velocity is preferred over another by more than 5 sigma
     if min(th[0] - vrange[0], vrange[1] - th[0]) < vstep:
         flags.append("edge")
     if nclip:
@@ -388,7 +391,7 @@ def measure_rv(spec, lines=None, template=None, vrange=(-500.0, 500.0), vstep=10
         err_boot = float(np.std(vs, ddof=1))
     return RVResult(rv=float(th[0]), err=err, rv_applied=spec.rv_applied, params=params, amplitudes=amps, chi2=chi2,
                     dof=dof, error_scale=float(scale), significance=significance, flags=flags, wave=w.copy(), flux=f.copy(),
-                    flux_err=e.copy(), model=mod, continuum=cont, used=used, grid_v=grid_v, grid_chi2=g * scale ** 2,
+                    flux_err=e.copy(), model=mod, continuum=cont, used=used, grid_v=grid_v, grid_chi2=g,
                     name=spec.name, time=spec.time, err_bootstrap=err_boot)
 
 
@@ -421,7 +424,7 @@ def measure_many(spectra, **kw):
     return tab
 
 
-def to_radial_velocity(table, instrument="GaiaRVS", orbit="AB", max_flags=("weak", "ambiguous", "edge", "noisy"), **kw):
+def to_radial_velocity(table, instrument="GaiaRVS", orbit="AB", max_flags=("weak", "flat", "ambiguous", "edge", "noisy"), **kw):
     """Turn the table of :func:`measure_many` into a ``combofit.RadialVelocity`` data set (needs the optional ``combofit`` package).
 
     Spectra whose flags include any of ``max_flags``, or without epoch or velocity, are left out. Extra

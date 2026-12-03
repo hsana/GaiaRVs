@@ -26,7 +26,7 @@ def one(args):
         r = measure(s)
         c = np.asarray(r.grid_chi2, float)
         return dict(base, **extra, bjd=s.time, rv=r.rv, rv_err=r.err, sigma=r.params["sigma"], gamma=r.params["gamma"],
-                    significance=r.significance, chi2_range=float(c.max() - c.min()), chi2_red=r.chi2_red if hasattr(r, "chi2_red") else np.nan,
+                    significance=r.significance, chi2_range=float(c.max() - c.min()), chi2_red=r.reduced_chi2,
                     flags=",".join(r.flags))
     except Exception as ex:
         return dict(base, flags=f"failed: {ex}")

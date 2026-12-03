@@ -10,7 +10,7 @@ from .rv import measure_rv
 
 __all__ = ["BAD_FLAGS", "StarAnalysis", "analyse_star", "summarise", "run_batch"]
 
-BAD_FLAGS = ("weak", "ambiguous", "edge", "noisy")
+BAD_FLAGS = ("weak", "flat", "ambiguous", "edge", "noisy")
 
 
 @dataclass
@@ -27,7 +27,7 @@ class StarAnalysis:
 
     @property
     def used(self):
-        """Boolean array: epochs with a finite velocity and none of the flags weak, ambiguous, edge, noisy."""
+        """Boolean array: epochs with a finite velocity and none of the flags weak, flat, ambiguous, edge, noisy."""
         return np.array([r is not None and not any(f in r.flags for f in BAD_FLAGS) and np.isfinite(r.err) for r in self.results])
 
 

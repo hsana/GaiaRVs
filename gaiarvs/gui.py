@@ -101,7 +101,7 @@ class RVCurveWindow(_FigWindow):
     def build(self):
         self.selected = None
         self.canvas.mpl_connect("pick_event", self._pick)
-        ttk.Label(self.top, text="Click a point to open the fit of that epoch. Orange: epochs flagged weak, ambiguous, edge or noisy (left out of the mean). "
+        ttk.Label(self.top, text="Click a point to open the fit of that epoch. Orange: epochs flagged weak, flat, ambiguous, edge or noisy (left out of the mean). "
                   + ABSOLUTE_NOTE, wraplength=900, foreground="gray30").pack(anchor="w", padx=6)
 
     def draw(self):

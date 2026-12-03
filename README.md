@@ -11,7 +11,7 @@ template is unreliable. GaiaRVs offers two methods:
 * **cross-correlation** (`method="ccf"`): normalised CCF with a rest-frame template, maximum-likelihood errors, and
   the CCF width compared with the template's autocorrelation to flag broad or blended lines.
 
-Both give calibrated errors (checked by simulation) and quality flags (`weak`, `ambiguous`, `edge`, `clipped`, `broad`).
+Both give calibrated errors (checked by simulation) and quality flags (`weak`, `flat`, `ambiguous`, `edge`, `clipped`, `broad`).
 
 ## Installation
 
