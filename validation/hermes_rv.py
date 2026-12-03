@@ -11,6 +11,7 @@ from astropy.io import fits
 from gaiarvs import Line, Spectrum, measure_rv
 
 C = 299792.458
+BASE_DIR = Path("/STER/GaiaBH/archive/spectra/HERMES_spectra")
 # air wavelengths (A), as in HERMES Xplorer (lines.py): group, name, wavelength
 _LINES = [
     ("He I", "He I 4026", 4026.19), ("He I", "He I 4388", 4387.93), ("He I", "He I 4471", 4471.48), ("He I", "He I 4713", 4713.15),

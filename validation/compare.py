@@ -9,7 +9,7 @@ import numpy as np
 from astropy.table import Table
 from matplotlib.figure import Figure
 
-JD_GAIA = (2456863.5, 2457900.0)          # Gaia DR4: 2014-07-25 to 2017-05-28 (approximately)
+JD_GAIA = (2456863.5, 2458863.5)          # Gaia DR4: 66 months, 2014-07-25 to 2020-01-15
 
 
 def stats(rv):
