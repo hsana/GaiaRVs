@@ -106,9 +106,8 @@ command line). Per star:
 
 **Things to know about these data** (details in [docs/guide.md](docs/guide.md)):
 
-* The wavelength grid is not in the files; it is the one documented by Gaia DR4 (846-870 nm, step 0.025 nm, 961 pixels). Whether it is vacuum or air is not stated
-  (the Paschen lines of hot stars fall within 0.5 Å of their vacuum wavelengths, so probably vacuum), and neither is the frame (barycentric or not):
-  use *frame shift* if a correction is needed.
+* The wavelength grid is not in the files; it is the one documented by Gaia DR4 (846-870 nm, step 0.025 nm, 961 pixels). The wavelengths are in vacuum, like the line list used here (checked on the Paschen lines of hot stars). The frame (barycentric or not) is not
+  stated: use *frame shift* if a correction is needed.
 * The absolute velocity of such broad Paschen lines depends on the line-profile model by tens of km/s (on one test star, from -54 to -12 km/s for different
   widths and continuum). **Use the changes of velocity between epochs**, not the zero point.
 * Epochs with a velocity error above 50 km/s are flagged `noisy` and left out of the summaries (faint stars at G > 11 are mostly noise).

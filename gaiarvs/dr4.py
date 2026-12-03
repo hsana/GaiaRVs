@@ -10,10 +10,11 @@ identical spectra but loads the whole 35-million-row index into memory first (ab
 normalised, interpolated onto a fixed wavelength grid of 846-870 nm with a step of 0.025 nm, and averaged). That is 961 pixels,
 ``8460 + 0.25 * i`` Å. Change it with ``wave0``/``step``.
 
+The wavelengths are **vacuum** wavelengths, as are the line wavelengths used here (a stack of the epochs of hot stars is consistent with this: P13-P15
+fall within 0.5 Å of their vacuum values on the grid; the air values are 2.4 Å lower).
+
 **Not stated in the documentation we have, and therefore open:**
 
-* *Vacuum or air*: a stack of the epochs of hot stars shows the P13-P15 lines within 0.5 Å of the vacuum wavelengths on this grid (the air
-  values are 2.4 Å lower), so the grid is probably vacuum.
 * *Frame*: velocities are relative to the frame of this grid. Give ``rv_applied`` if a correction was already applied.
 * *Time*: ``obs_time_rv`` is JD(TCB) minus 2455197.5 (from the file's VOTable header); it is converted to BJD(TDB).
 """
