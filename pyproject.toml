@@ -22,10 +22,13 @@ dependencies = ["numpy>=1.24", "scipy>=1.10", "astropy>=5.3", "matplotlib>=3.7"]
 
 [project.optional-dependencies]
 combofit = ["combofit"]
+dr4 = ["pyarrow", "pandas"]
 test = ["pytest"]
 
 [project.scripts]
 gaiarvs = "gaiarvs.cli:main"
+gaiarvs-dr4 = "gaiarvs.dr4_cli:main"
+gaiarvs-gui = "gaiarvs.gui:main"
 
 [tool.setuptools.dynamic]
 version = { attr = "gaiarvs._version.__version__" }

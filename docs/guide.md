@@ -76,3 +76,39 @@ good template (e.g. a synthetic spectrum of the right Teff, log g and vsini) exi
   calibrated (pulls of unit width) for the line model on data generated with it, and unbiased for a template of different
   line shape. It has not been compared with real Gaia RVS spectra and published velocities (e.g. of standard
   stars): do that before relying on it.
+
+## Gaia DR4 epoch spectra (golden sample)
+
+`gaiarvs.dr4.RvsArchive` reads `RvsEpochSpectrumGoldenSample` through its index (`idx_epoch_spectrum_rvs`). One row of the Parquet files
+is one epoch spectrum (a transit): `flux` and `flux_error` (961 pixels, NaN where missing), `obs_time_rv`, `is_contaminated`.
+`XpEpochSpectrumGoldenSample` is the XP (BP/RP) product, not RVS.
+
+```py
+from gaiarvs.dr4 import RvsArchive, read_targets
+from gaiarvs.star import analyse_star
+
+archive = RvsArchive("/STER/gaiaDR4/data/golden_sample")
+spectra = archive.spectra(6056812569338978176)          # list of Spectrum, time = BJD(TDB), sorted
+an = analyse_star(6056812569338978176, spectra, period=95.9)
+an.table, an.summary                                     # per-epoch table; mean RV, scatter, chi2 of a constant velocity
+```
+
+What the files do not say, and what was assumed (please confirm with the Gaia documentation):
+
+* **Wavelength grid**: 8460 + 0.25 *i* Å. Stacking the epochs of several hot stars shows P15, P14 and P13 at 8547.8, 8600.5 and 8667.0 Å, against
+  the vacuum values 8547.78, 8600.81 and 8667.45 Å (the air values are 2.4 Å lower), so the grid is probably in vacuum. `RvsArchive(wave0=, step=)` changes it.
+* **Frame**: velocities are relative to the frame of the grid. On the one star tested there is no yearly term in the velocities
+  (K = 3 km/s at 365 d), which argues against an uncorrected barycentric motion, but `rv_applied` is there if one is needed.
+* **Time**: `obs_time_rv` is JD(TCB) minus 2455197.5 (VOTable header of the files), converted to BJD(TDB).
+
+Choices in `analyse_star`:
+
+* The line widths are fitted once per star (median over the well-measured epochs) and held fixed for every epoch (`consistent_widths`).
+  On a real star this cut the scatter of the velocities from 15.7 to 12.7 km/s and χ² from 197 to 128 (34 epochs).
+* Epochs with an error above `max_err` (50 km/s) get the flag `noisy` and are excluded from the summary.
+* **The zero point is model dependent.** For the same 34 epochs the mean velocity was -54 km/s (σ = 8, γ = 450 km/s), -34 (σ = 60, γ = 250),
+  -12 (constant continuum) and -15 (cross-correlation with the default template). Broad overlapping Stark wings make the absolute
+  velocity uncertain by tens of km/s; the changes between epochs are far more robust. Do not compare absolute velocities with other instruments
+  without calibrating on stars of known velocity.
+* On a bright target (G = 7.3, S/N about 80 per pixel) the velocities vary significantly (χ² = 384 for 67 dof) but not at the catalogued period; a
+  faint one (G = 11, S/N about 10) gives no usable velocity, which the flags report.

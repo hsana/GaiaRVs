@@ -167,11 +167,15 @@ class RVResult:
         row.update({k: v for k, v in self.params.items() if k != "v"})
         return row
 
-    def plot(self, ax=None):
-        """Spectrum, model and residuals, with the chi-squared profile in velocity; returns the figure."""
-        import matplotlib.pyplot as plt
-        fig, axs = plt.subplots(2, 2, figsize=(11, 5.5), gridspec_kw=dict(height_ratios=[3, 1], width_ratios=[3, 1.2]),
-                                sharex="col") if ax is None else (ax.figure, None)
+    def plot(self, fig=None):
+        """Spectrum, model and residuals, with the chi-squared profile in velocity; returns the figure.
+
+        Draws on ``fig`` (a matplotlib ``Figure``, cleared first) or on a new one.
+        """
+        from matplotlib.figure import Figure
+        fig = Figure(figsize=(11, 5.5)) if fig is None else fig
+        fig.clear()
+        axs = fig.subplots(2, 2, gridspec_kw=dict(height_ratios=[3, 1], width_ratios=[3, 1.2]), sharex="col")
         a, r, c = axs[0, 0], axs[1, 0], axs[0, 1]
         w = self.wave / 10
         a.plot(w, self.flux, color="0.6", lw=0.7, label="data")
@@ -180,6 +184,8 @@ class RVResult:
         a.plot(w, self.continuum, "C0--", lw=0.8)
         a.set_ylabel("normalised flux")
         a.legend(loc="lower left", fontsize=8)
+        if self.name:
+            a.set_title(self.name, fontsize=9)
         r.plot(w, (self.flux - self.model), color="0.5", lw=0.6)
         r.axhline(0, color="C3", lw=0.8)
         r.set_xlabel("wavelength (nm)")
@@ -188,7 +194,8 @@ class RVResult:
         c.axvline(self.rv, color="C3")
         c.set_xlabel("velocity (km/s)")
         c.set_ylabel(r"$\Delta\chi^2$")
-        c.set_yscale("symlog", linthresh=10)
+        if np.nanmax(self.grid_chi2 - np.nanmin(self.grid_chi2)) > 30:
+            c.set_yscale("symlog", linthresh=10)
         c.set_ylim(bottom=0)
         c.tick_params(labelbottom=True)
         axs[1, 1].axis("off")
@@ -345,6 +352,8 @@ def measure_rv(spec, lines=None, template=None, vrange=(-500.0, 500.0), vstep=10
     flags = []
     if significance < 5:
         flags.append("weak")
+    # velocity profile at the final widths (for the ambiguity test and the plots); the search stage used trial widths
+    chi_grid = np.array([float(np.sum(solve(_expand(model, np.concatenate([[v], th[1:]])), rows)[1] ** 2)) for v in grid_v])
     g = chi_grid / scale ** 2
     loc = [i for i in range(1, g.size - 1) if g[i] <= g[i - 1] and g[i] <= g[i + 1]]
     if any(abs(grid_v[i] - th[0]) > 100 and g[i] - chi2 / scale ** 2 < 9 for i in loc):
