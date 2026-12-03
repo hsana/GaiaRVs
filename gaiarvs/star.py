@@ -108,9 +108,12 @@ def summarise(an):
     return out
 
 
-def _task(sid, spectra, period, opts, plot_dir):
+def _task(sid, spectra, period, opts, plot_dir, store_dir=None):
     """Worker of :func:`run_batch` (top level so that it can run in another process)."""
     an = analyse_star(sid, spectra, period, **opts)
+    if store_dir:
+        from .store import save_analysis
+        save_analysis(an, store_dir)
     if plot_dir:
         from .plots import save_star_plots
         save_star_plots(an, plot_dir)
@@ -120,8 +123,11 @@ def _task(sid, spectra, period, opts, plot_dir):
 
 
 def run_batch(source_ids, archive, out_dir, periods=None, workers=1, save_plots=False, progress=None, cancel=None,
-              skip_contaminated=True, **opts):
+              skip_contaminated=True, skip_existing=False, **opts):
     """Analyse many stars and write ``rvs_epochs.csv`` (one row per epoch) and ``rvs_summary.csv`` (one row per star).
+
+    Each star's analysis is also saved in ``out_dir/stars/<source_id>/`` (see :mod:`gaiarvs.store`), so that it can be reloaded and its
+    diagnostics redrawn.
 
     Parameters
     ----------
@@ -133,6 +139,8 @@ def run_batch(source_ids, archive, out_dir, periods=None, workers=1, save_plots=
         ``{source_id: period (d)}`` for the phase-folded plots.
     workers : int
         Stars analysed in parallel in this many processes (1: in this process).
+    skip_existing : bool
+        Keep the results already saved for a star (they are included in the tables) instead of analysing it again.
     progress : callable(str, float), optional
         Called with a message and the fraction done.
     cancel : threading.Event, optional
@@ -153,6 +161,7 @@ def run_batch(source_ids, archive, out_dir, periods=None, workers=1, save_plots=
     ids = [int(i) for i in source_ids]
     rv_applied = opts.get("rv_applied", 0.0)
     opts = {k: v for k, v in opts.items() if k != "rv_applied"}
+    from .store import has_analysis, load_analysis
     summaries, tables, done = [], [], 0
     report = progress or (lambda msg, frac: None)
     t0 = time.time()
@@ -170,13 +179,23 @@ def run_batch(source_ids, archive, out_dir, periods=None, workers=1, save_plots=
         for sid in ids:
             if cancel is not None and cancel.is_set():
                 break
+            if skip_existing and has_analysis(out, sid):
+                old = load_analysis(out, sid)
+                if old is not None:
+                    tab = old.table
+                    tab["source_id"] = np.full(len(tab), sid, dtype=np.int64)
+                    done += 1
+                    summaries.append(old.summary)
+                    tables.append(tab)
+                    report(f"{sid}: kept the results already saved", done / len(ids))
+                    continue
             spectra = archive.spectra(sid, skip_contaminated=skip_contaminated, rv_applied=rv_applied)
             if not spectra:
                 done += 1
                 summaries.append(dict(source_id=sid, n_epochs=0, n_used=0))
                 report(f"{sid}: no RVS epoch spectra", done / len(ids))
                 continue
-            args = (sid, spectra, periods.get(sid, np.nan), opts, plot_dir)
+            args = (sid, spectra, periods.get(sid, np.nan), opts, plot_dir, str(out))
             if pool is None:
                 finish(*_task(*args))
             else:

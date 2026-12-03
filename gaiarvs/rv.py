@@ -421,7 +421,7 @@ def measure_many(spectra, **kw):
     return tab
 
 
-def to_radial_velocity(table, instrument="RVS", orbit="AB", max_flags=("weak", "ambiguous", "edge"), **kw):
+def to_radial_velocity(table, instrument="GaiaRVS", orbit="AB", max_flags=("weak", "ambiguous", "edge", "noisy"), **kw):
     """Turn the table of :func:`measure_many` into a ``combofit.RadialVelocity`` data set (needs the optional ``combofit`` package).
 
     Spectra whose flags include any of ``max_flags``, or without epoch or velocity, are left out. Extra

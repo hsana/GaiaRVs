@@ -68,6 +68,23 @@ spectra, in parallel processes, with progress and cancel, and writes `rvs_epochs
 weighted mean velocity, scatter, χ² of a constant velocity) and, optionally, PNG diagnostics per star. Double-click a star of the result window to
 open its windows. The options of the main window (method, velocity range, frame shift, contaminated epochs, common line widths) apply to both.
 
+**Saved results.** Every analysis, from the GUI or a batch, is saved in the *results folder* (default `~/gaiarvs_output`; set it in the
+main window or with `--out`), in `stars/<source_id>/`; stars with saved results have a ✓ in the table and show their summary when the list is loaded.
+Analysing such a star again asks whether to **show the existing results** (redraws every diagnostic from disk, nothing is recomputed) or to
+**re-analyse and overwrite** them; a batch asks the same for the stars that already have results (keep them, or overwrite; `--skip-existing` on the
+command line). Per star:
+
+| file | content |
+|---|---|
+| `epochs.csv` | all epochs and all columns |
+| `combofit_rv.csv`, `combofit_rv.yaml` | the usable epochs as a **combofit** radial-velocity data set, and the `data:` entry that reads it |
+| `summary.json`, `fits.json`, `analysis.npz` | summary, options, date, and the spectra and fitted models (to redraw the diagnostics) |
+
+**Using the results in combofit.** `combofit_rv.csv` has the columns `bjd` (BJD TDB), `rv`, `err` (km/s) and `comp` (=1), and the YAML is a combofit
+`data:` entry (`type: rv`, `time: {format: jd, scale: tdb, reference: barycentric}`, `instrument: GaiaRVS`, `jitter: true`); the tests load them with
+`combofit.config.dataset_from_config`. Set `orbit:` to your orbit label and fix the `file` path. Because the absolute velocity is model dependent,
+`GaiaRVS.gamma` (free in the fit) absorbs the zero point and only the changes between epochs constrain the orbit.
+
 **Reading the data.** `gaiarvs.dr4.RvsArchive` reads the Parquet files through their index (filtered reads by default; `backend="lookup"` uses
 `gaia_lookup.EpochIndex` from `/STER/gaiaDR4/data/gaia_lookup`, with identical results but a ~25 s start-up) and caches each star's spectra in
 `~/.cache/gaiarvs`. Contaminated epochs are skipped by default.

@@ -163,16 +163,42 @@ def test_gui_click_to_analysis(golden, tmp_path):
             time.sleep(0.02)
         assert app.counts == {5: 0, SID_A: 10, SID_B: 8}
         assert app.tree.item(str(SID_A), "values")[4] == "10"
+        app.v_out.set(str(tmp_path / "res"))                 # never write into the user's folder from a test
+        app.reload_saved()
+        calls = []
+        real_spectra = app.ensure_archive().spectra
+        app.ensure_archive().spectra = lambda sid, **kw: (calls.append(sid), real_spectra(sid, **kw))[1]
         app.tree.selection_set(str(SID_A))
         app.analyse()                                       # the threaded path used by the button
         t0 = time.time()
         while SID_A not in app.analyses and time.time() - t0 < 120:
             app.update()
             time.sleep(0.02)
-        assert SID_A in app.analyses
+        assert SID_A in app.analyses and calls == [SID_A]
         app.update()
+        from gaiarvs.store import has_analysis
+        assert has_analysis(tmp_path / "res", SID_A) and app.tree.item(str(SID_A), "values")[8] == "✓"   # saved on disk
         assert sorted(k[1] for k in app.windows) == ["Dynamic spectrum", "Epoch fit", "Epoch table", "RV curve"]
         assert app.tree.item(str(SID_A), "values")[5] != ""                # mean RV shown in the table
+        # analysing a saved star again asks: cancel, show the saved results, or overwrite them
+        asked = []
+        first = app.analyses[SID_A]
+        app.ask_overwrite = lambda sid, info: (asked.append((sid, info["summary"]["n_epochs"])), None)[1]
+        app.analyse(SID_A)
+        app.update()
+        assert asked == [(SID_A, 9)] and calls == [SID_A] and app.analyses[SID_A] is first        # cancel: nothing happens
+        app.ask_overwrite = lambda sid, info: "show"
+        app.analyse(SID_A)
+        app.update()
+        assert calls == [SID_A] and app.analyses[SID_A] is not first                            # loaded from disk, not recomputed
+        assert np.allclose(np.asarray(app.analyses[SID_A].table["rv"]), np.asarray(first.table["rv"]))
+        app.ask_overwrite = lambda sid, info: "overwrite"
+        app.analyse(SID_A)
+        t0 = time.time()
+        while calls != [SID_A, SID_A] and time.time() - t0 < 120:
+            app.update()
+            time.sleep(0.02)
+        assert calls == [SID_A, SID_A]
         app.select_epoch(SID_A, 1)
         assert app.windows[(SID_A, "Epoch fit")].i.get() == 1
         for w in app.windows.values():
@@ -183,19 +209,21 @@ def test_gui_click_to_analysis(golden, tmp_path):
         assert app.ids_for("with") == [SID_A, SID_B]
         from gaiarvs.gui import BatchDialog
         d = BatchDialog(app)
-        d.out.set(str(tmp_path / "gui_out"))
         d.scope.set("with")
         d.plots.set(False)
         d.workers.set(1)
+        asked_batch = []
+        app.ask_existing_batch = lambda n_exist, n_total, out: (asked_batch.append((n_exist, n_total)), "skip")[1]
         d.start()
         t0 = time.time()
-        while not (tmp_path / "gui_out" / "rvs_summary.csv").exists() and time.time() - t0 < 120:
+        while not (tmp_path / "res" / "rvs_summary.csv").exists() and time.time() - t0 < 120:
             app.update()
             time.sleep(0.05)
         for _ in range(20):
             app.update()
             time.sleep(0.02)
-        assert (tmp_path / "gui_out" / "rvs_summary.csv").exists()
+        assert asked_batch == [(1, 2)] and (tmp_path / "res" / "rvs_summary.csv").exists()
+        assert calls.count(SID_A) == 2 and SID_B in app.saved and has_analysis(tmp_path / "res", SID_B)   # A kept, B analysed
         assert SID_B in app.summaries
     finally:
         app.destroy()

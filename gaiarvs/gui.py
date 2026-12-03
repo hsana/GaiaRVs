@@ -22,13 +22,39 @@ from .dr4 import DEFAULT_TARGETS, GOLDEN_ROOT, RvsArchive, read_targets
 from .dr4_cli import periods_from
 from .plots import dynamic_spectrum_figure, epoch_figure, rv_curve_figure
 from .star import analyse_star, run_batch
+from .store import has_analysis, load_analysis, save_analysis, saved_summaries, star_dir
 
 __all__ = ["App", "main"]
 
 COLUMNS = (("source_id", "source_id", 160), ("g", "G", 55), ("period", "P (d)", 70), ("nobs", "n_obs", 55),
-           ("epochs", "RVS epochs", 80), ("rv", "mean RV", 75), ("std", "scatter", 65), ("chi2", "chi2/dof", 80))
+           ("epochs", "RVS epochs", 80), ("rv", "mean RV", 75), ("std", "scatter", 65), ("chi2", "chi2/dof", 80),
+           ("saved", "saved", 50))
 ABSOLUTE_NOTE = ("Note: the absolute velocity of broad Paschen lines depends on the profile model by tens of km/s; "
                  "use the changes from epoch to epoch.")
+
+
+def ask_choice(parent, title, text, buttons):
+    """A modal question with one button per ``(label, value)``; returns the value of the button pressed (None if the window is closed)."""
+    win = tk.Toplevel(parent)
+    win.title(title)
+    win.transient(parent)
+    result = {"value": None}
+    ttk.Label(win, text=text, justify="left", wraplength=480).pack(padx=14, pady=(14, 8))
+    bar = ttk.Frame(win)
+    bar.pack(pady=(0, 12))
+
+    def pick(value):
+        result["value"] = value
+        win.destroy()
+    for label, value in buttons:
+        ttk.Button(bar, text=label, command=lambda v=value: pick(v)).pack(side="left", padx=5)
+    win.update_idletasks()
+    try:
+        win.grab_set()
+    except tk.TclError:
+        pass
+    parent.wait_window(win)
+    return result["value"]
 
 
 class _FigWindow(tk.Toplevel):
@@ -221,7 +247,7 @@ class BatchResultsWindow(tk.Toplevel):
     def _open(self, _event):
         sel = self.tree.selection()
         if sel:
-            self.app.analyse(int(sel[0]))
+            self.app.analyse(int(sel[0]), existing="show")
 
 
 class BatchDialog(tk.Toplevel):
@@ -233,7 +259,7 @@ class BatchDialog(tk.Toplevel):
         self.title("Batch analysis")
         self.geometry("640x470")
         self.scope = tk.StringVar(value="with")
-        self.out = tk.StringVar(value=str(Path.home() / "gaiarvs_output"))
+        self.out = app.v_out                                  # the results folder of the main window
         self.workers = tk.IntVar(value=max(1, min(4, (os.cpu_count() or 2) // 2)))
         self.plots = tk.BooleanVar(value=True)
         f = ttk.LabelFrame(self, text="Stars")
@@ -284,6 +310,13 @@ class BatchDialog(tk.Toplevel):
         skip = opts.pop("skip_contaminated")
         periods = periods_from(self.app.targets)
         out, workers, plots = self.out.get(), int(self.workers.get()), bool(self.plots.get())
+        existing = [i for i in ids if has_analysis(out, i)]
+        skip_existing = False
+        if existing:
+            choice = self.app.ask_existing_batch(len(existing), len(ids), out)
+            if choice is None:
+                return
+            skip_existing = choice == "skip"
         self.cancel_event.clear()
         self.start_btn.configure(state="disabled")
         self.cancel_btn.configure(state="normal")
@@ -294,13 +327,13 @@ class BatchDialog(tk.Toplevel):
 
         def job():
             return run_batch(ids, archive, out, periods=periods, workers=workers, save_plots=plots, progress=progress,
-                             cancel=self.cancel_event, skip_contaminated=skip, **opts)
+                             cancel=self.cancel_event, skip_contaminated=skip, skip_existing=skip_existing, **opts)
 
         def done(result):
             self.start_btn.configure(state="normal")
             self.cancel_btn.configure(state="disabled")
             summary, _ = result
-            self.app.merge_summary(summary)
+            self.app.reload_saved()
             if len(summary):
                 BatchResultsWindow(self.app, summary, out)
 
@@ -343,6 +376,8 @@ class App(tk.Tk):
         self.v_targets, self.v_data = tk.StringVar(value=str(targets or "")), tk.StringVar(value=str(data))
         self.v_method, self.v_vmin, self.v_vmax = tk.StringVar(value="fit"), tk.DoubleVar(value=-400.0), tk.DoubleVar(value=400.0)
         self.v_applied = tk.DoubleVar(value=0.0)
+        self.v_out = tk.StringVar(value=str(Path.home() / "gaiarvs_output"))
+        self.saved = set()
         self.v_skipc, self.v_consistent, self.v_filter = tk.BooleanVar(value=True), tk.BooleanVar(value=True), tk.StringVar()
         self.v_status = tk.StringVar(value="Select a star and press 'Analyse' (or double-click it).")
         self._sort_state = {}
@@ -361,6 +396,9 @@ class App(tk.Tk):
             ttk.Label(f, text=lab).grid(row=r, column=0, sticky="w", padx=4)
             ttk.Entry(f, textvariable=var, width=70).grid(row=r, column=1, padx=4, pady=1, sticky="we")
             ttk.Button(f, text="Browse…", command=cmd).grid(row=r, column=2, padx=2)
+        ttk.Label(f, text="Results folder (saved analyses)").grid(row=2, column=0, sticky="w", padx=4)
+        ttk.Entry(f, textvariable=self.v_out, width=70).grid(row=2, column=1, padx=4, pady=1, sticky="we")
+        ttk.Button(f, text="Browse…", command=self._browse_out).grid(row=2, column=2, padx=2)
         ttk.Button(f, text="Load list", command=self.load_targets).grid(row=0, column=3, padx=4)
         f.columnconfigure(1, weight=1)
 
@@ -403,6 +441,12 @@ class App(tk.Tk):
         if p:
             self.v_targets.set(p)
             self.load_targets()
+
+    def _browse_out(self):
+        p = filedialog.askdirectory(parent=self, mustexist=False)
+        if p:
+            self.v_out.set(p)
+            self.reload_saved()
 
     def _browse_data(self):
         p = filedialog.askdirectory(parent=self)
@@ -463,6 +507,7 @@ class App(tk.Tk):
             self._error(ex)
             return
         self.counts = {}
+        self.reload_saved(refresh=False)
         self.refresh_table()
         self.status(f"{len(self.targets)} targets read from {path}; looking up the RVS epochs…")
         ids = [int(s) for s in self.targets["source_id"]]
@@ -499,7 +544,8 @@ class App(tk.Tk):
             rv, std = f"{s['rv_mean']:.1f}", f"{s['rv_std']:.1f}"
             chi = f"{s['chi2_const']:.0f}/{s['dof']}"
         n = getattr(self, "counts", {}).get(sid)
-        return (sid, col("g_mag", "{:.2f}"), col("P_days", "{:.2f}"), col("n_obs", "{:.0f}"), "" if n is None else n, rv, std, chi)
+        return (sid, col("g_mag", "{:.2f}"), col("P_days", "{:.2f}"), col("n_obs", "{:.0f}"), "" if n is None else n, rv, std, chi,
+                "✓" if sid in self.saved else "")
 
     def refresh_table(self):
         """Redraw the table (after loading, filtering or a new result)."""
@@ -542,18 +588,21 @@ class App(tk.Tk):
         counts = getattr(self, "counts", {})
         return [int(s) for s in (self.targets["source_id"] if self.targets is not None else []) if counts.get(int(s), 1) > 0]
 
-    def merge_summary(self, summary):
-        """Add the results of a batch to the table."""
-        for r in summary:
-            self.summaries[int(r["source_id"])] = {k: r[k] for k in summary.colnames}
-        self.refresh_table()
+    def reload_saved(self, refresh=True):
+        """Look in the results folder for saved analyses; the table then shows their summaries and a check mark."""
+        found = saved_summaries(self.v_out.get()) if self.v_out.get().strip() else {}
+        self.saved = set(found)
+        for sid, info in found.items():
+            self.summaries[sid] = info["summary"]
+        if refresh:
+            self.refresh_table()
 
     def period_of(self, sid):
         """Catalogued period (d) of a star, or NaN."""
         return periods_from(self.targets).get(int(sid), np.nan)
 
     # -- analysis ------------------------------------------------------------------------------
-    def do_analysis(self, sid, opts=None, archive=None):
+    def do_analysis(self, sid, opts=None, archive=None, out=None):
         """Read the epochs of ``sid`` and measure them (blocking; the button runs it in a thread, with ``opts`` and
         ``archive`` taken from the widgets beforehand, since Tk must only be used from the main thread)."""
         opts = dict(opts) if opts is not None else self.options()
@@ -563,28 +612,64 @@ class App(tk.Tk):
         spectra = archive.spectra(int(sid), skip_contaminated=skip, rv_applied=rv_applied)
         if not spectra:
             raise LookupError(f"no usable RVS epoch spectrum for {sid}")
-        return analyse_star(int(sid), spectra, period=self.period_of(sid), **opts)
+        an = analyse_star(int(sid), spectra, period=self.period_of(sid), **opts)
+        if out:
+            save_analysis(an, out)                  # results survive the session
+        return an
 
-    def analyse(self, sid=None):
-        """Analyse the selected star (or ``sid``) in a thread and open the diagnostic windows."""
+    def ask_overwrite(self, sid, info):
+        """Ask what to do when a star that has saved results is analysed again: ``"overwrite"``, ``"show"`` or None (cancel)."""
+        s, o = info["summary"], info.get("options", {})
+        text = (f"Gaia DR4 {sid} was already analysed ({info['saved'].replace('T', ' ')}): {s.get('n_used', 0)}/{s.get('n_epochs', 0)} epochs, "
+                f"method {o.get('method', '?')}.\n\nRe-analyse it with the current options and overwrite the saved results, or only "
+                "show the diagnostic plots of the existing results?")
+        return ask_choice(self, "Existing results", text, [("Show existing results", "show"), ("Re-analyse and overwrite", "overwrite"),
+                                                         ("Cancel", None)])
+
+    def ask_existing_batch(self, n_existing, n_total, out):
+        """Ask what a batch does with the stars that already have saved results: ``"overwrite"``, ``"skip"`` or None (cancel)."""
+        text = (f"{n_existing} of the {n_total} stars already have results in {out}.\n\nKeep them (only analyse the others), or "
+                "re-analyse everything and overwrite?")
+        return ask_choice(self, "Existing results", text, [("Keep existing", "skip"), ("Overwrite all", "overwrite"), ("Cancel", None)])
+
+    def analyse(self, sid=None, existing="ask"):
+        """Analyse the selected star (or ``sid``) in a thread and open the diagnostic windows.
+
+        If results of the star are saved, ``existing`` decides: ``"ask"`` (a dialog: show them or overwrite them), ``"show"``
+        (only plot the saved results), ``"overwrite"``.
+        """
         if sid is None:
             sel = self.tree.selection()
             if not sel:
                 messagebox.showinfo("GaiaRVs", "Select a star in the table first.", parent=self)
                 return
             sid = int(sel[0])
+        out = self.v_out.get().strip() or None
+        if out and existing != "overwrite" and has_analysis(out, sid):
+            choice = existing if existing == "show" else self.ask_overwrite(sid, saved_summaries_one(out, sid))
+            if choice is None:
+                return
+            if choice == "show":
+                an = load_analysis(out, sid)
+                if an is not None:
+                    self.status(f"{sid}: showing the results saved in {star_dir(out, sid)}")
+                    self.show_analysis(an)
+                    return
         try:
             opts, archive = self.options(), self.ensure_archive()
         except Exception as ex:
             self._error(ex)
             return
         self.status(f"Analysing {sid}: reading the spectra and fitting every epoch (typically 10-60 s)…")
-        self.work(lambda: self.do_analysis(sid, opts, archive), self.show_analysis)
+        self.work(lambda: self.do_analysis(sid, opts, archive, out), self.show_analysis)
 
     def show_analysis(self, an):
         """Store an analysis, update the table and open (or refresh) the diagnostic windows of the star."""
         self.analyses[an.source_id] = an
         self.summaries[an.source_id] = an.summary
+        out = self.v_out.get().strip()
+        if out and has_analysis(out, an.source_id):
+            self.saved.add(an.source_id)
         self.refresh_table()
         s = an.summary
         self.status(f"{an.source_id}: {s['n_used']}/{s['n_epochs']} epochs, mean RV {s['rv_mean']:.1f} ± {s['rv_mean_err']:.1f} km/s, "
@@ -610,6 +695,12 @@ class App(tk.Tk):
             return
         w = self.open_window(EpochWindow, an)
         w.select(i)
+
+
+def saved_summaries_one(out, sid):
+    """The saved info (summary, options, date) of one star."""
+    import json
+    return json.loads((star_dir(out, sid) / "summary.json").read_text())
 
 
 def main(argv=None):

@@ -113,6 +113,30 @@ Choices in `analyse_star`:
 * On a bright target (G = 7.3, S/N about 80 per pixel) the velocities vary significantly (χ² = 384 for 67 dof) but not at the catalogued period; a
   faint one (G = 11, S/N about 10) gives no usable velocity, which the flags report.
 
+## Saved results and combofit
+
+Each star's analysis is saved in `<results folder>/stars/<source_id>/` (`gaiarvs.store`): `epochs.csv`, `combofit_rv.csv`, `combofit_rv.yaml`,
+`summary.json`, `fits.json` and `analysis.npz` (no pickle). `load_analysis(out, source_id)` returns the :class:`StarAnalysis` with every array needed
+to redraw the diagnostics; `saved_summaries(out)` lists what exists. In the GUI, analysing a saved star again asks whether to show the existing
+results or overwrite them; `run_batch(..., skip_existing=True)` and `gaiarvs-dr4 --skip-existing` keep the saved results.
+
+**combofit.** `combofit_rv.csv` (usable epochs only): `bjd` = BJD(TDB), `rv` and `err` in km/s, `comp` = 1. `combofit_rv.yaml` is the entry for the
+`data:` section of a combofit configuration:
+
+```yaml
+- type: rv
+  file: combofit_rv.csv
+  instrument: GaiaRVS
+  orbit: AB                  # the label of your orbit
+  columns: {t: bjd, rv: rv, err: err, component: comp}
+  time: {format: jd, scale: tdb, reference: barycentric}
+  jitter: true
+```
+
+`GaiaRVS.gamma`, the systemic velocity of this instrument, absorbs the zero point of the velocities (model dependent by tens of km/s); `jitter`
+absorbs the extra scatter of the epochs. From Python: `combofit.config.dataset_from_config(spec, base_dir=folder)`, or
+`gaiarvs.to_radial_velocity(table)` on a table of epochs (same instrument label and the same flag selection as the files).
+
 ## Output of the batch
 
 `rvs_epochs.csv`, one row per epoch: `name` (source_transit), `time` (BJD TDB), `rv` (km/s, frame of the grid plus `rv_applied`), `rv_err`,
@@ -123,4 +147,4 @@ Choices in `analyse_star`:
 `median_err`, `chi2_const`, `dof` and `p_const` (test of a constant velocity), `t_span`, `median_significance`, `period`.
 
 Command-line options of `gaiarvs-dr4`: `--targets`, `--ids`, `--data`, `--out`, `--method {fit,ccf}`, `--vrange`, `--rv-applied`, `--keep-contaminated`,
-`--free-widths`, `--workers`, `--plots`, `--backend {auto,pyarrow,lookup}`, `--no-cache`.
+`--free-widths`, `--workers`, `--plots`, `--skip-existing`, `--backend {auto,pyarrow,lookup}`, `--no-cache`.

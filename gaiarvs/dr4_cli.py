@@ -33,6 +33,7 @@ def main(argv=None):
     p.add_argument("--keep-contaminated", action="store_true", help="also measure epochs flagged is_contaminated")
     p.add_argument("--free-widths", action="store_true", help="fit the line widths of every epoch (default: one common value per star)")
     p.add_argument("--workers", type=int, default=max(1, min(4, (os.cpu_count() or 2) // 2)), help="stars analysed in parallel")
+    p.add_argument("--skip-existing", action="store_true", help="keep the results already saved in OUT for a star (default: analyse it again and overwrite)")
     p.add_argument("--plots", action="store_true", help="save diagnostic plots per star in OUT/plots")
     p.add_argument("--backend", choices=("auto", "pyarrow", "lookup"), default="auto", help="index reader (see gaiarvs.dr4)")
     p.add_argument("--no-cache", action="store_true", help="do not keep a local copy of the spectra read (~/.cache/gaiarvs)")
@@ -51,7 +52,7 @@ def main(argv=None):
     print(f"{len(ids)} star(s) with RVS epoch spectra")
     opts = dict(method=args.method, vrange=tuple(args.vrange), rv_applied=args.rv_applied,
                 consistent_widths=not args.free_widths)
-    summary, _ = run_batch(ids, archive, args.out, periods=periods_from(targets), workers=args.workers, save_plots=args.plots,
+    summary, _ = run_batch(ids, archive, args.out, periods=periods_from(targets), workers=args.workers, save_plots=args.plots, skip_existing=args.skip_existing,
                            progress=lambda msg, frac: print(f"[{frac * 100:3.0f}%] {msg}", flush=True),
                            skip_contaminated=not args.keep_contaminated, **opts)
     return 0
