@@ -13,8 +13,37 @@ template is unreliable. GaiaRVs offers two methods:
 
 Both give calibrated errors (checked by simulation) and quality flags (`weak`, `ambiguous`, `edge`, `clipped`, `broad`).
 
+## Installation
+
+GaiaRVs needs Python 3.10 or newer (numpy, scipy, astropy, matplotlib). It is not on PyPI: install it from GitHub.
+
 ```bash
-pip install -e .            # then, for the tests: pip install -e ".[test]" && pytest
+# optional: a fresh environment
+micromamba create -n gaiarvs python=3.12 numpy scipy astropy matplotlib pip -c conda-forge
+micromamba activate gaiarvs
+
+# install from GitHub
+pip install git+https://github.com/hsana/GaiaRVs.git
+```
+
+or, to modify the code, clone it and install in editable mode:
+
+```bash
+git clone https://github.com/hsana/GaiaRVs.git
+cd GaiaRVs
+pip install -e ".[test]"
+MPLBACKEND=Agg pytest -q        # the tests should all pass
+```
+
+Check the command line with `gaiarvs --help`. To turn the velocities into a
+[combofit](https://github.com/hsana/combofit) data set for orbit fitting, also install combofit
+(`pip install git+https://github.com/hsana/combofit.git`); otherwise `to_radial_velocity` raises an ImportError.
+If the repository is private, you need to be a collaborator and have GitHub access set up on your machine
+(a token, or SSH: `pip install git+ssh://git@github.com/hsana/GaiaRVs.git`).
+
+## Usage
+
+```bash
 gaiarvs star_*.csv --times 2459000.1 2459007.2 ... --out rvs.csv --plots plots/ [--method ccf]
 ```
 
