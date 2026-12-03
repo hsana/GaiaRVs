@@ -74,8 +74,8 @@ good template (e.g. a synthetic spectrum of the right Teff, log g and vsini) exi
   SB1 (or for epochs near quadrature) unless you model the blend.
 * **Validation.** The tests recover simulated velocities between −310 and +410 km/s and show that the errors are
   calibrated (pulls of unit width) for the line model on data generated with it, and unbiased for a template of different
-  line shape. It has not been compared with real Gaia RVS spectra and published velocities (e.g. of standard
-  stars): do that before relying on it.
+  line shape. On real Gaia DR4 epoch spectra only the plumbing and the line positions have been checked (see the last section); the velocities have
+  not been compared with published velocities of standard stars: do that before relying on them.
 
 ## Gaia DR4 epoch spectra (golden sample)
 
@@ -112,3 +112,15 @@ Choices in `analyse_star`:
   without calibrating on stars of known velocity.
 * On a bright target (G = 7.3, S/N about 80 per pixel) the velocities vary significantly (χ² = 384 for 67 dof) but not at the catalogued period; a
   faint one (G = 11, S/N about 10) gives no usable velocity, which the flags report.
+
+## Output of the batch
+
+`rvs_epochs.csv`, one row per epoch: `name` (source_transit), `time` (BJD TDB), `rv` (km/s, frame of the grid plus `rv_applied`), `rv_err`,
+`chi2red`, `significance` (σ of the lines against a flat continuum), `flags` (`weak`, `ambiguous`, `edge`, `clipped`, `noisy`), the fitted
+`sigma`/`gamma` widths (km/s) and `widths_fixed`, and `source_id`.
+
+`rvs_summary.csv`, one row per star: `n_epochs`, `n_used` (epochs without a bad flag), `rv_mean` and `rv_mean_err` (weighted), `rv_std`, `rv_ptp`,
+`median_err`, `chi2_const`, `dof` and `p_const` (test of a constant velocity), `t_span`, `median_significance`, `period`.
+
+Command-line options of `gaiarvs-dr4`: `--targets`, `--ids`, `--data`, `--out`, `--method {fit,ccf}`, `--vrange`, `--rv-applied`, `--keep-contaminated`,
+`--free-widths`, `--workers`, `--plots`, `--backend {auto,pyarrow,lookup}`, `--no-cache`.
