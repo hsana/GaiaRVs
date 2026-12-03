@@ -7,7 +7,7 @@
 * Every analysis is saved in a results folder; re-analysing a saved star asks whether to show the existing results or overwrite them.
 * combofit-ready outputs per star (`combofit_rv.csv`, `combofit_rv.yaml`).
 * Cross-correlation method (`method="ccf"`); velocity profile recomputed at the final widths; `RVResult.plot` draws on a given figure.
-* New extra `dr4` (pyarrow, pandas). To update: `pip install --upgrade --force-reinstall --no-deps "gaiarvs[dr4] @ git+https://github.com/hsana/GaiaRVs.git"`.
+* The Gaia DR4 reader and the GUI need pyarrow and pandas (`pip install pyarrow pandas`; also available as the extra `dr4`). To update: `pip install --upgrade --force-reinstall --no-deps git+https://github.com/hsana/GaiaRVs.git`.
 
 ## 0.1.0
 

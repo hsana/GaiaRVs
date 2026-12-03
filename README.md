@@ -31,12 +31,27 @@ or, to modify the code, clone it and install in editable mode:
 ```bash
 git clone https://github.com/hsana/GaiaRVs.git
 cd GaiaRVs
-pip install -e ".[test]"
+pip install -e .
+pip install pyarrow pandas pytest
 MPLBACKEND=Agg pytest -q        # the tests should all pass
 ```
 
-For the Gaia DR4 epoch spectra and the GUI add the extra `dr4` (pyarrow, pandas): `pip install "gaiarvs[dr4] @ git+https://github.com/hsana/GaiaRVs.git"`
-or, in a clone, `pip install -e ".[dr4,test]"`. The GUI uses Tk, which comes with Python (with conda: `conda install tk`).
+For the Gaia DR4 epoch spectra and the GUI also install pyarrow and pandas (they are not needed for single spectra):
+
+```bash
+pip install pyarrow pandas
+```
+
+The GUI uses Tk, which comes with Python (with conda: `conda install tk`).
+
+**Updating.** Use the same environment as for the installation (a clone only needs `git pull`):
+
+```bash
+pip install --upgrade --force-reinstall --no-deps git+https://github.com/hsana/GaiaRVs.git
+gaiarvs --version
+```
+
+(The commands have no quotation marks on purpose: copy them as they are, and make sure the text is not converted to "smart" quotes.)
 
 Check the command line with `gaiarvs --help`. To turn the velocities into a
 [combofit](https://github.com/hsana/combofit) data set for orbit fitting, also install combofit
