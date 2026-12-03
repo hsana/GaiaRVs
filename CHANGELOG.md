@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 * New flag `flat`: the velocity profile varies by less than Δχ² = 25, so no velocity is preferred; left out by default like `weak`.
 * `RVResult.grid_chi2` (and the χ² panel of the plots) is now a Δχ² in calibrated units; it was in the raw units of the data, which for spectra without errors is arbitrary.
