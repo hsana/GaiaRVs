@@ -93,10 +93,13 @@ an = analyse_star(6056812569338978176, spectra, period=95.9)
 an.table, an.summary                                     # per-epoch table; mean RV, scatter, chi2 of a constant velocity
 ```
 
-What the files do not say, and what was assumed (please confirm with the Gaia documentation):
+What the files do not say:
 
-* **Wavelength grid**: 8460 + 0.25 *i* Å. Stacking the epochs of several hot stars shows P15, P14 and P13 at 8547.8, 8600.5 and 8667.0 Å, against
-  the vacuum values 8547.78, 8600.81 and 8667.45 Å (the air values are 2.4 Å lower), so the grid is probably in vacuum. `RvsArchive(wave0=, step=)` changes it.
+* **Wavelength grid**: 8460 + 0.25 *i* Å (846-870 nm, step 0.025 nm, 961 pixels). This is the grid documented by Gaia DR4 for the epoch spectra
+  ([CU6 epoch data products](https://gea.esac.esa.int/archive/documentation/GDR4/Data_processing/chap_cu6spe/sec_cu6spe_intro/ssec_cu6spe_epochdataprod.html)):
+  each CCD spectrum of a transit is normalised, interpolated onto it, and the (up to three) spectra are averaged. `RvsArchive(wave0=, step=)` changes it.
+* **Vacuum or air**: not stated there. Stacking the epochs of several hot stars shows P15, P14 and P13 at 8547.8, 8600.5 and 8667.0 Å, against
+  the vacuum values 8547.78, 8600.81 and 8667.45 Å (the air values are 2.4 Å lower), so the grid is probably in vacuum.
 * **Frame**: velocities are relative to the frame of the grid. On the one star tested there is no yearly term in the velocities
   (K = 3 km/s at 365 d), which argues against an uncorrected barycentric motion, but `rv_applied` is there if one is needed.
 * **Time**: `obs_time_rv` is JD(TCB) minus 2455197.5 (VOTable header of the files), converted to BJD(TDB).

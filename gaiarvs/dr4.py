@@ -6,11 +6,14 @@ reads (about 4 s for a list of 100 sources). ``backend="lookup"`` uses ``gaia_lo
 module on ``/STER/gaiaDR4/data/gaia_lookup``, found through ``PYTHONPATH`` or ``GAIA_LOOKUP_PATH``): it returns
 identical spectra but loads the whole 35-million-row index into memory first (about 25 s).
 
-**Assumptions to check against the Gaia documentation** (they are not in the files):
+**The wavelength grid is not in the files; it is documented by Gaia DR4** (CU6 epoch data products: the CCD spectra of a transit are
+normalised, interpolated onto a fixed wavelength grid of 846-870 nm with a step of 0.025 nm, and averaged). That is 961 pixels,
+``8460 + 0.25 * i`` Å. Change it with ``wave0``/``step``.
 
-* *Wavelength grid*: the 961 pixels are taken as ``8460 + 0.25 * i`` Å (846.0-870.0 nm in steps of 0.025 nm). A
-  stack of the epochs of hot stars shows the P13-P15 lines within 0.5 Å of the vacuum wavelengths on this grid, so
-  the grid is probably vacuum; nothing better is known. Change it with ``wave0``/``step``.
+**Not stated in the documentation we have, and therefore open:**
+
+* *Vacuum or air*: a stack of the epochs of hot stars shows the P13-P15 lines within 0.5 Å of the vacuum wavelengths on this grid (the air
+  values are 2.4 Å lower), so the grid is probably vacuum.
 * *Frame*: velocities are relative to the frame of this grid. Give ``rv_applied`` if a correction was already applied.
 * *Time*: ``obs_time_rv`` is JD(TCB) minus 2455197.5 (from the file's VOTable header); it is converted to BJD(TDB).
 """
@@ -37,7 +40,7 @@ _COLUMNS = ["source_id", "transit_id", "flux", "flux_error", "obs_time_rv", "is_
 
 
 def rvs_wavelengths(n=961, wave0=8460.0, step=0.25):
-    """Wavelengths (Å) of the pixels of a DR4 epoch RVS spectrum (assumed grid, see the module documentation)."""
+    """Wavelengths (Å) of the pixels of a DR4 epoch RVS spectrum (the grid documented by Gaia DR4, see the module documentation)."""
     return wave0 + step * np.arange(n)
 
 
